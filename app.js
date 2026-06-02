@@ -30,6 +30,10 @@ const MICROMETER_MAIN_SCALE_LENGTH = 200;
 const MICROMETER_MSD_VALUE = 0.5;
 const MICROMETER_DEFAULT_CSD = 50;
 const MICROMETER_DEFAULT_MSD_COUNT = 30;
+const VIEW_ZOOM_MIN = 0.45;
+const VIEW_ZOOM_MAX = 3;
+const VIEW_ZOOM_STEP = 0.05;
+const ZOOM_WHEEL_FACTOR = 1.12;
 
 const canvas = document.querySelector("#caliperCanvas");
 const ctx = canvas.getContext("2d");
@@ -61,8 +65,42 @@ const valuesToggleBtn = document.querySelector("#valuesToggleBtn");
 const settingsToggleBtn = document.querySelector("#settingsToggleBtn");
 const guiPanel = document.querySelector(".gui-panel");
 const guiTitle = document.querySelector(".gui-header h1");
-const instrumentTabs = [...document.querySelectorAll(".instrument-tab")];
+const instrumentTabs = [...document.querySelectorAll("[data-instrument]")];
+const guideTabBtn = document.querySelector("#guideTabBtn");
+const toolPanelSections = [...document.querySelectorAll(".tool-panel")];
+const guidePanel = document.querySelector("#guidePanel");
+const zoomRange = document.querySelector("#zoomRange");
+const zoomValue = document.querySelector("#zoomValue");
+const zoomOutBtn = document.querySelector("#zoomOutBtn");
+const zoomInBtn = document.querySelector("#zoomInBtn");
+const zoomResetBtn = document.querySelector("#zoomResetBtn");
+const guideVisual = document.querySelector(".guide-visual");
+const guideProgressRange = document.querySelector("#guideProgressRange");
+const guideReadout = document.querySelector("#guideReadout");
+const guideHint = document.querySelector("#guideHint");
+const guideStepButtons = [...document.querySelectorAll(".guide-step-button")];
+const guideCaliperSlide = document.querySelector("#guideCaliperSlide");
+const guideCaliperObject = document.querySelector("#guideCaliperObject");
+const guideMicroThimble = document.querySelector("#guideMicroThimble");
+const guideMicroKnurl = document.querySelector("#guideMicroKnurl");
+const guideMicroObject = document.querySelector("#guideMicroObject");
+const guideUseVernierBtn = document.querySelector("#guideUseVernierBtn");
+const guideUseMicrometerBtn = document.querySelector("#guideUseMicrometerBtn");
+const guideStartBtn = document.querySelector("#guideStartBtn");
+const guideInstrumentName = document.querySelector("#guideInstrumentName");
+const guideMissionList = document.querySelector("#guideMissionList");
 const infoButton = document.querySelector("#infoButton");
+const tourButton = document.querySelector("#tourButton");
+const tourLayer = document.querySelector("#tourLayer");
+const tourFocus = document.querySelector("#tourFocus");
+const tourCard = document.querySelector("#tourCard");
+const tourInstrumentName = document.querySelector("#tourInstrumentName");
+const tourTitle = document.querySelector("#tourTitle");
+const tourBody = document.querySelector("#tourBody");
+const tourProgress = document.querySelector("#tourProgress");
+const tourPrevBtn = document.querySelector("#tourPrevBtn");
+const tourNextBtn = document.querySelector("#tourNextBtn");
+const tourCloseBtn = document.querySelector("#tourCloseBtn");
 const closeInfoButton = document.querySelector("#closeInfoButton");
 const infoOverlay = document.querySelector("#infoOverlay");
 
@@ -101,6 +139,10 @@ const micrometerImages = Object.fromEntries(
 
 const state = {
   instrument: "vernier",
+  showGuide: false,
+  guideStep: "drag",
+  tourActive: false,
+  tourIndex: 0,
   mode: "free",
   mainScaleDivisions: DEFAULT_MAIN_SCALE_MM,
   vernierDivisions: DEFAULT_VERNIER_DIVISIONS,
@@ -114,6 +156,7 @@ const state = {
   sliderStartWorldX: 0,
   sourceWorldX: SOURCE_X_OFFSET,
   sourceWorldY: SOURCE_Y_OFFSET,
+  zoom: 1,
   problem: null,
   revealed: false,
   valuesVisible: false,
@@ -127,6 +170,7 @@ const micrometer = {
   opening: 5,
   worldX: 0,
   worldY: 0,
+  zoom: 1,
   dragging: null,
   lastPointerWorld: null,
   lastPointerScreen: null,
@@ -140,6 +184,519 @@ const micrometer = {
 
 function clamp(value, min, max) {
   return Math.min(max, Math.max(min, value));
+}
+
+function getCanvasPoint(event) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: event.clientX - rect.left,
+    y: event.clientY - rect.top
+  };
+}
+
+function getCanvasCenterPoint() {
+  return {
+    x: canvas.clientWidth / 2,
+    y: canvas.clientHeight / 2
+  };
+}
+
+function getCurrentZoom() {
+  return state.instrument === "micrometer" ? micrometer.zoom : state.zoom;
+}
+
+function getSourceBaseScale() {
+  return canvas.clientWidth / SOURCE_WORLD_WIDTH;
+}
+
+function getMicrometerBaseScale() {
+  return canvas.clientWidth / MICROMETER_WORLD_WIDTH;
+}
+
+function applyAnchoredZoom(target, zoom, anchor = getCanvasCenterPoint()) {
+  const nextZoom = Number(clamp(zoom, VIEW_ZOOM_MIN, VIEW_ZOOM_MAX).toFixed(2));
+  const isMicrometer = target === "micrometer";
+  const model = isMicrometer ? micrometer : state;
+  const baseScale = isMicrometer ? getMicrometerBaseScale() : getSourceBaseScale();
+  const oldScale = baseScale * model.zoom;
+
+  if (oldScale <= 0 || nextZoom === model.zoom) {
+    model.zoom = nextZoom;
+    return;
+  }
+
+  const oldWorldX = (anchor.x - (isMicrometer ? micrometer.worldX : state.sourceWorldX) * oldScale) / oldScale;
+  const oldWorldY = (anchor.y - (isMicrometer ? micrometer.worldY : state.sourceWorldY) * oldScale) / oldScale;
+  const newScale = baseScale * nextZoom;
+
+  model.zoom = nextZoom;
+
+  if (isMicrometer) {
+    micrometer.worldX = anchor.x / newScale - oldWorldX;
+    micrometer.worldY = anchor.y / newScale - oldWorldY;
+    return;
+  }
+
+  state.sourceWorldX = anchor.x / newScale - oldWorldX;
+  state.sourceWorldY = anchor.y / newScale - oldWorldY;
+}
+
+function setCurrentZoom(zoom, anchor = getCanvasCenterPoint()) {
+  applyAnchoredZoom(state.instrument, zoom, anchor);
+  updateZoomControls();
+  draw();
+}
+
+function resetCurrentView() {
+  if (state.instrument === "micrometer") {
+    micrometer.zoom = 1;
+    micrometer.worldX = 0;
+    micrometer.worldY = 0;
+  } else {
+    state.zoom = 1;
+    state.sourceWorldX = SOURCE_X_OFFSET;
+    state.sourceWorldY = SOURCE_Y_OFFSET;
+  }
+
+  updateZoomControls();
+  draw();
+}
+
+function updateZoomControls() {
+  if (!zoomRange || !zoomValue) return;
+
+  const zoom = getCurrentZoom();
+  zoomRange.value = String(zoom);
+  zoomValue.textContent = `${Math.round(zoom * 100)}%`;
+}
+
+function syncPanelVisibility() {
+  renderGuidePanel();
+
+  toolPanelSections.forEach((section) => {
+    section.hidden = state.showGuide;
+  });
+
+  if (guidePanel) guidePanel.hidden = !state.showGuide;
+  if (guideTabBtn) guideTabBtn.classList.toggle("is-active", state.showGuide);
+
+  instrumentTabs.forEach((button) => {
+    const matchesInstrument = button.dataset.instrument === state.instrument;
+    button.classList.toggle("is-active", !state.showGuide && matchesInstrument);
+    button.classList.toggle("is-current-tool", state.showGuide && matchesInstrument);
+  });
+
+  if (state.showGuide) {
+    guiTitle.textContent = "วิธีใช้";
+    updateGuideGraphic();
+  }
+}
+
+function setGuideStep(step) {
+  state.guideStep = step;
+  if (guideVisual) guideVisual.dataset.guideStep = step;
+
+  guideStepButtons.forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.guideStep === step);
+  });
+
+  if (!guideHint) return;
+
+  const hints = {
+    drag: "ลากชิ้นงานเข้าปากวัด แล้วปรับสไลด์หรือปลอกหมุนจนแตะพอดี",
+    zoom: "ขยายมุมมองด้วยแถบ Zoom หรือกด Ctrl พร้อมล้อเมาส์เพื่อซูมตรงจุดที่ต้องการดู",
+    read: "กดแสดงค่าเพื่อดูเส้นช่วยอ่าน จากนั้นเทียบสเกลหลักกับสเกลรองของเครื่องมือ"
+  };
+
+  guideHint.textContent = hints[step] || hints.drag;
+}
+
+function updateGuideGraphic() {
+  if (!guideProgressRange) return;
+
+  const progress = Number(guideProgressRange.value);
+  const normalized = progress / 100;
+  const caliperShift = 58 + normalized * 78;
+  const objectWidth = Math.max(28, caliperShift - 42);
+  const micrometerShift = 12 + normalized * 44;
+  const micrometerObjectWidth = 28 + normalized * 34;
+  const reading = 1.25 + normalized * 13.75;
+
+  if (guideCaliperSlide) guideCaliperSlide.setAttribute("transform", `translate(${caliperShift} 0)`);
+  if (guideCaliperObject) guideCaliperObject.setAttribute("width", objectWidth.toFixed(1));
+
+  if (guideMicroThimble) guideMicroThimble.setAttribute("transform", `translate(${micrometerShift} 0)`);
+  if (guideMicroKnurl) guideMicroKnurl.setAttribute("transform", `rotate(${progress * 2.4} 185 25)`);
+  if (guideMicroObject) guideMicroObject.setAttribute("width", micrometerObjectWidth.toFixed(1));
+  if (guideReadout) guideReadout.textContent = `${reading.toFixed(2)} mm`;
+}
+
+function createPracticeSourceObject(valueMm) {
+  const lengthPx = valueMm * getMsdPixels();
+  const object = {
+    R2: lengthPx / 2,
+    R1: lengthPx * 0.34,
+    h2: clamp(lengthPx * 0.72, 72, 132),
+    h1: 0,
+    w: lengthPx,
+    h: 0,
+    length: lengthPx,
+    th: 0,
+    x: 0,
+    y: 0,
+    path: null
+  };
+
+  object.h1 = object.h2 * 0.68;
+  object.h = object.h2;
+  object.path = buildSourceObjectPath(object);
+  return snapSourceObjectToMode(object, "external");
+}
+
+function prepareVernierReadingPractice() {
+  const value = snap(clamp(24.36, getLeastCount(), getMaxOpening() - getLeastCount()));
+  const object = createPracticeSourceObject(value);
+
+  state.zeroErrorDivisions = 0;
+  state.mode = "external";
+  state.problem = {
+    mode: "external",
+    value,
+    object,
+    snapped: true
+  };
+  state.revealed = true;
+  state.valuesVisible = true;
+  state.opening = value;
+  state.sourceWorldX = SOURCE_X_OFFSET;
+  state.sourceWorldY = SOURCE_Y_OFFSET;
+  state.zoom = 1;
+  range.value = state.opening.toFixed(4);
+}
+
+function prepareMicrometerReadingPractice() {
+  const maxOpening = getMicrometerMaxOpening();
+  const value = snapMicrometer(clamp(6.37, getMicrometerLeastCount(), maxOpening - getMicrometerLeastCount()));
+  const width = (value / MICROMETER_MSD_VALUE) * getMicrometerMsdPixels();
+
+  micrometer.zeroErrorDivisions = 0;
+  micrometer.opening = value;
+  micrometer.object = {
+    x: MICROMETER_SPINDLE_ORIGIN_X,
+    y: MICROMETER_SCALE_ORIGIN_Y - 50,
+    w: width,
+    h: 100,
+    state: 2,
+    value
+  };
+  micrometer.revealed = true;
+  micrometer.worldX = 0;
+  micrometer.worldY = 0;
+  micrometer.zoom = 1;
+  state.valuesVisible = true;
+  range.value = micrometer.opening.toFixed(4);
+}
+
+function prepareGuidedMeasurement() {
+  if (state.instrument === "micrometer") {
+    prepareMicrometerReadingPractice();
+    return;
+  }
+
+  prepareVernierReadingPractice();
+}
+
+function getTourDefinitions(instrument = state.instrument) {
+  if (instrument === "micrometer") {
+    const displayed = micrometer.opening + getMicrometerZeroErrorMm();
+    const parts = getMicrometerParts(displayed);
+    const leastCount = getMicrometerLeastCount();
+    const formula = `${formatMicrometer(parts.main)} + (${parts.circularLine} × ${formatMicrometerFine(leastCount)}) = ${formatMicrometer(parts.total)}`;
+
+    return [
+      {
+        key: "object",
+        instrument: "ไมโครมิเตอร์",
+        title: "ภารกิจ: ลองวัดชิ้นงาน",
+        body: `ระบบวางชิ้นงานไว้ระหว่างปากวัดจริงบนจอแล้ว\nค่าที่ต้องอ่านตอนนี้คือค่าจากเครื่องมือ ไม่ใช่ภาพตัวอย่างแยก`
+      },
+      {
+        key: "spindle",
+        instrument: "ไมโครมิเตอร์",
+        title: "1. จับชิ้นงานให้พอดี",
+        body: `แกนวัดเลื่อนเข้ามาแตะชิ้นงานแล้ว\nถ้าจะลองเอง ให้หมุนปลอกหรือใช้ล้อเมาส์จนแตะพอดี`
+      },
+      {
+        key: "sleeve",
+        instrument: "ไมโครมิเตอร์",
+        title: "2. อ่านสเกลหลัก",
+        body: `อ่านค่าบนปลอกสเกลหลักก่อน\nสเกลหลักตอนนี้ = ${formatMicrometer(parts.main)}`
+      },
+      {
+        key: "thimble",
+        instrument: "ไมโครมิเตอร์",
+        title: "3. อ่านสเกลวงกลม",
+        body: `ดูขีดบนปลอกหมุนที่ตรงกับเส้นอ้างอิง\nขีดที่ตรงคือ ${parts.circularLine}`
+      },
+      {
+        key: "readLine",
+        instrument: "ไมโครมิเตอร์",
+        title: "4. คูณ least count",
+        body: `Least count = ${formatMicrometerFine(leastCount)}\nสเกลวงกลมเพิ่ม = ${parts.circularLine} × ${formatMicrometerFine(leastCount)} = ${formatMicrometerFine(parts.circularAdd)}`
+      },
+      {
+        key: "answer",
+        instrument: "ไมโครมิเตอร์",
+        title: "5. รวมคำตอบจริง",
+        body: `${formula}\nดังนั้นอ่านได้ ${formatMicrometer(parts.total)}`
+      }
+    ];
+  }
+
+  const displayed = state.opening + getZeroErrorMm();
+  const parts = getReadingParts(displayed);
+  const leastCount = getLeastCount();
+  const formula = `${formatMm(parts.main)} + (${parts.vernierLine} × ${formatMm(leastCount)}) = ${formatMm(parts.total)}`;
+
+  return [
+    {
+      key: "object",
+      instrument: "เวอร์เนียร์คาลิปเปอร์",
+      title: "ภารกิจ: ลองวัดชิ้นงาน",
+      body: `ระบบวางชิ้นงานไว้ที่ปากวัดจริงบนจอแล้ว\nอ่านค่าจากสเกลของเครื่องมือนี้ทีละขั้น`
+    },
+    {
+      key: "slidingJaw",
+      instrument: "เวอร์เนียร์คาลิปเปอร์",
+      title: "1. ปากวัดแตะชิ้นงาน",
+      body: `ปากวัดเลื่อนเข้ามาแตะพอดีแล้ว\nถ้าจะลองเอง ให้ลากปากวัดหรือใช้ล้อเมาส์ปรับระยะ`
+    },
+    {
+      key: "mainScale",
+      instrument: "เวอร์เนียร์คาลิปเปอร์",
+      title: "2. อ่านสเกลหลัก",
+      body: `ดูศูนย์ของสเกลเวอร์เนียร์ว่าเลยขีดหลักไหนไปแล้ว\nสเกลหลักตอนนี้ = ${formatMm(parts.main)}`
+    },
+    {
+      key: "vernierScale",
+      instrument: "เวอร์เนียร์คาลิปเปอร์",
+      title: "3. หาขีดเวอร์เนียร์ที่ตรง",
+      body: `มองหาขีดบนสเกลเวอร์เนียร์ที่ตรงกับขีดสเกลหลัก\nขีดที่ตรงคือ ${parts.vernierLine}`
+    },
+    {
+      key: "readLine",
+      instrument: "เวอร์เนียร์คาลิปเปอร์",
+      title: "4. คูณ least count",
+      body: `Least count = ${formatMm(leastCount)}\nเวอร์เนียร์เพิ่ม = ${parts.vernierLine} × ${formatMm(leastCount)} = ${formatMm(parts.vernierAdd)}`
+    },
+    {
+      key: "answer",
+      instrument: "เวอร์เนียร์คาลิปเปอร์",
+      title: "5. รวมคำตอบจริง",
+      body: `${formula}\nดังนั้นอ่านได้ ${formatMm(parts.total)}`
+    }
+  ];
+}
+
+function makeFocus(cx, cy, width, height) {
+  return {
+    cx,
+    cy,
+    width: Math.max(72, width),
+    height: Math.max(58, height)
+  };
+}
+
+function getVernierTourFocus(key) {
+  const metrics = state.metrics;
+  if (!metrics) return null;
+
+  const scale = metrics.sourceScale || 1;
+  const shift = state.opening * metrics.msdPixels;
+  const parts = getReadingParts(state.opening + getZeroErrorMm());
+
+  if (metrics.usesSourceImages) {
+    const source = (x, y, width, height) => makeFocus(
+      metrics.sourceX + x * scale,
+      metrics.sourceY + y * scale,
+      width * scale,
+      height * scale
+    );
+
+    const vernierLength = getVernierScaleLengthPixels();
+    const alignedX = shift + parts.vernierLine * getVsdPixels();
+    const object = state.problem?.object;
+
+    if (key === "object" && object) {
+      return source(
+        object.x + Math.abs(object.w) / 2,
+        object.y + Math.abs(object.h) / 2,
+        Math.abs(object.w) + 48,
+        Math.abs(object.h) + 48
+      );
+    }
+
+    if (key === "whole") return source(470, 174, 910, 330);
+    if (key === "fixedJaw") return source(76, 222, 140, 312);
+    if (key === "slidingJaw") return source(shift + 112, 213, 230, 312);
+    if (key === "mainScale") return source(360, 112, 650, 86);
+    if (key === "vernierScale") return source(shift + vernierLength / 2, 174, Math.min(440, vernierLength), 92);
+    if (key === "depthBlade") return source(915 + shift, 185, 210, 70);
+    if (key === "readLine") return source(alignedX, 168, 96, 190);
+    if (key === "answer") return source(alignedX, 168, 260, 190);
+  }
+
+  if (key === "object") {
+    return makeFocus(metrics.originX + (state.problem?.value || state.opening) * metrics.pxPerMm / 2, metrics.scaleY + 151, 220, 94);
+  }
+  if (key === "whole") return makeFocus(metrics.originX + 290, metrics.scaleY + 72, 620, 310);
+  if (key === "fixedJaw") return makeFocus(metrics.originX - 28, metrics.scaleY + 92, 116, 276);
+  if (key === "slidingJaw") return makeFocus(metrics.sliderX + 40, metrics.scaleY + 92, 150, 276);
+  if (key === "mainScale") return makeFocus(metrics.originX + metrics.scaleWidth / 2, metrics.scaleY + 22, Math.min(620, metrics.scaleWidth), 86);
+  if (key === "vernierScale") return makeFocus(metrics.sliderX + 120, metrics.scaleY + 112, 250, 92);
+  if (key === "depthBlade") return makeFocus(metrics.sliderX - Math.max(60, state.opening * metrics.pxPerMm / 2), metrics.scaleY + 166, 180, 78);
+  if (key === "answer") return makeFocus(metrics.sliderX + 70, metrics.scaleY + 88, 260, 220);
+
+  return null;
+}
+
+function getMicrometerTourFocus(key) {
+  const metrics = micrometer.metrics;
+  if (!metrics) return null;
+
+  const scale = metrics.scale;
+  const shift = metrics.shift;
+  const source = (x, y, width, height) => makeFocus(
+    metrics.sourceX + x * scale,
+    metrics.sourceY + y * scale,
+    width * scale,
+    height * scale
+  );
+  const object = micrometer.object;
+
+  if (key === "object" && object) return source(object.x + object.w / 2, object.y + object.h / 2, object.w + 52, object.h + 52);
+  if (key === "whole") return source(520, 230, 1040, 400);
+  if (key === "frame") return source(170, 205, 310, 250);
+  if (key === "spindle") return source(MICROMETER_SPINDLE_ORIGIN_X + shift / 2 + 70, MICROMETER_SPINDLE_ORIGIN_Y + 52, 270, 96);
+  if (key === "sleeve") return source(MICROMETER_SCALE_ORIGIN_X + 102, MICROMETER_SCALE_ORIGIN_Y - 18, 230, 94);
+  if (key === "thimble") return source(MICROMETER_SCALE_ORIGIN_X + shift + 246, MICROMETER_SCALE_ORIGIN_Y, 360, 160);
+  if (key === "readLine") return source(MICROMETER_SCALE_ORIGIN_X + shift + 30, MICROMETER_SCALE_ORIGIN_Y, 112, 146);
+  if (key === "answer") return source(MICROMETER_SCALE_ORIGIN_X + shift + 120, MICROMETER_SCALE_ORIGIN_Y, 300, 170);
+
+  return null;
+}
+
+function getTourSteps(instrument = state.instrument) {
+  return getTourDefinitions(instrument).map((step) => ({
+    ...step,
+    focus: instrument === "micrometer" ? getMicrometerTourFocus(step.key) : getVernierTourFocus(step.key)
+  }));
+}
+
+function renderGuidePanel() {
+  const definitions = getTourDefinitions(state.instrument);
+  const instrumentName = definitions[0]?.instrument || "";
+
+  if (guideInstrumentName) guideInstrumentName.textContent = instrumentName;
+  if (!guideMissionList) return;
+
+  guideMissionList.replaceChildren();
+  definitions.forEach((step, index) => {
+    const item = document.createElement("li");
+    const button = document.createElement("button");
+    button.type = "button";
+    button.dataset.tourIndex = String(index);
+    button.textContent = step.title;
+    item.append(button);
+    guideMissionList.append(item);
+  });
+}
+
+function positionTourCard(focus) {
+  if (!tourCard) return;
+
+  const cardWidth = tourCard.offsetWidth || 320;
+  const cardHeight = tourCard.offsetHeight || 170;
+  const margin = 12;
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const focusRight = focus.cx + focus.width / 2;
+  const focusLeft = focus.cx - focus.width / 2;
+  const placeRight = focus.cx < width * 0.52;
+
+  let left = placeRight ? focusRight + 22 : focusLeft - cardWidth - 22;
+  let top = focus.cy - cardHeight / 2;
+
+  left = clamp(left, margin, Math.max(margin, width - cardWidth - margin));
+  top = clamp(top, 54, Math.max(54, height - cardHeight - margin));
+
+  tourCard.style.left = `${left}px`;
+  tourCard.style.top = `${top}px`;
+}
+
+function updateTourOverlay() {
+  if (!tourLayer || !tourFocus || !tourCard) return;
+
+  if (!state.tourActive) {
+    tourLayer.hidden = true;
+    return;
+  }
+
+  const steps = getTourSteps();
+  if (steps.length === 0) {
+    tourLayer.hidden = true;
+    return;
+  }
+
+  state.tourIndex = clamp(state.tourIndex, 0, steps.length - 1);
+  const step = steps[state.tourIndex];
+  if (!step.focus) {
+    tourLayer.hidden = true;
+    return;
+  }
+
+  tourLayer.hidden = false;
+  tourFocus.style.left = `${step.focus.cx}px`;
+  tourFocus.style.top = `${step.focus.cy}px`;
+  tourFocus.style.width = `${step.focus.width}px`;
+  tourFocus.style.height = `${step.focus.height}px`;
+
+  tourInstrumentName.textContent = step.instrument;
+  tourTitle.textContent = step.title;
+  tourBody.textContent = step.body;
+  tourProgress.textContent = `${state.tourIndex + 1} / ${steps.length}`;
+  tourPrevBtn.disabled = state.tourIndex === 0;
+  tourNextBtn.textContent = state.tourIndex === steps.length - 1 ? "จบ" : "ถัดไป";
+
+  positionTourCard(step.focus);
+}
+
+function startGuideTour(index = 0) {
+  hideInfo();
+  prepareGuidedMeasurement();
+  state.showGuide = false;
+  state.tourActive = true;
+  state.tourIndex = index;
+  state.valuesVisible = true;
+  update();
+}
+
+function closeGuideTour() {
+  state.tourActive = false;
+  updateTourOverlay();
+}
+
+function moveGuideTour(delta) {
+  const steps = getTourDefinitions(state.instrument);
+  const nextIndex = state.tourIndex + delta;
+
+  if (nextIndex >= steps.length) {
+    closeGuideTour();
+    return;
+  }
+
+  state.tourIndex = clamp(nextIndex, 0, steps.length - 1);
+  draw();
 }
 
 function getLeastCount() {
@@ -229,6 +786,10 @@ function formatMicrometer(value) {
   return `${value.toFixed(2)} mm`;
 }
 
+function formatMicrometerFine(value) {
+  return `${value.toFixed(value < 0.01 ? 3 : 2)} mm`;
+}
+
 function getMicrometerParts(value) {
   const rounded = snapMicrometer(clamp(value, 0, getMicrometerMaxOpening()));
   let main = Math.floor(rounded / MICROMETER_MSD_VALUE) * MICROMETER_MSD_VALUE;
@@ -303,7 +864,7 @@ function snapMicrometerObject() {
 }
 
 function getMicrometerMetrics(width) {
-  const scale = width / MICROMETER_WORLD_WIDTH;
+  const scale = (width / MICROMETER_WORLD_WIDTH) * micrometer.zoom;
   return {
     scale,
     sourceX: micrometer.worldX * scale,
@@ -553,6 +1114,7 @@ function translateVernier(divisions) {
 }
 
 function showInfo() {
+  closeGuideTour();
   infoOverlay.hidden = false;
 }
 
@@ -562,9 +1124,9 @@ function hideInfo() {
 
 function switchInstrument(instrument) {
   state.instrument = instrument;
-  instrumentTabs.forEach((button) => {
-    button.classList.toggle("is-active", button.dataset.instrument === instrument);
-  });
+  state.showGuide = false;
+  state.tourActive = false;
+  state.tourIndex = 0;
   state.dragging = null;
   micrometer.dragging = null;
   update();
@@ -1325,20 +1887,21 @@ function draw() {
 
   if (state.instrument === "micrometer") {
     drawMicrometer(width, height);
+    updateTourOverlay();
     return;
   }
 
   clearCanvas(width, height);
 
   const usesSourceImages = sourceImagesReady();
-  const sourceScale = usesSourceImages ? width / SOURCE_WORLD_WIDTH : 0;
+  const sourceScale = usesSourceImages ? (width / SOURCE_WORLD_WIDTH) * state.zoom : 0;
   const sourceX = usesSourceImages ? state.sourceWorldX * sourceScale : 0;
   const sourceY = usesSourceImages ? state.sourceWorldY * sourceScale : 0;
   const msdPixels = getMsdPixels();
   const vsdPixels = getVsdPixels();
   const pxPerMm = usesSourceImages
     ? msdPixels * sourceScale
-    : clamp((width - 132) / (getMaxOpening() + state.vernierDivisions + 4), 2.2, 9.5);
+    : clamp((width - 132) / (getMaxOpening() + state.vernierDivisions + 4), 2.2, 9.5) * state.zoom;
   const originX = usesSourceImages
     ? sourceX + (SOURCE_SCALE_ORIGIN_X + SOURCE_OFFSET_ORIGIN_X) * sourceScale
     : 72;
@@ -1371,6 +1934,7 @@ function draw() {
     if (state.valuesVisible) drawGuides(metrics, parts);
     drawObject(metrics);
     drawModeNote(width, metrics, parts);
+    updateTourOverlay();
     return;
   }
 
@@ -1381,6 +1945,7 @@ function draw() {
   drawDepthBlade(metrics);
   if (state.valuesVisible) drawGuides(metrics, parts);
   drawModeNote(width, metrics, parts);
+  updateTourOverlay();
 }
 
 function updateProblemPanel() {
@@ -1542,6 +2107,8 @@ function updateReadout() {
 function update() {
   updateReadout();
   updateProblemPanel();
+  updateZoomControls();
+  syncPanelVisibility();
   draw();
 }
 
@@ -1759,6 +2326,20 @@ drawSubDivisionsInput.addEventListener("change", (event) => {
   draw();
 });
 
+zoomRange.addEventListener("input", (event) => {
+  setCurrentZoom(Number(event.target.value));
+});
+
+zoomInBtn.addEventListener("click", () => {
+  setCurrentZoom(getCurrentZoom() + VIEW_ZOOM_STEP * 2);
+});
+
+zoomOutBtn.addEventListener("click", () => {
+  setCurrentZoom(getCurrentZoom() - VIEW_ZOOM_STEP * 2);
+});
+
+zoomResetBtn.addEventListener("click", resetCurrentView);
+
 newProblemBtn.addEventListener("click", () => {
   if (state.instrument === "micrometer") {
     createMicrometerProblem();
@@ -1782,6 +2363,11 @@ settingsToggleBtn.addEventListener("click", () => {
 instrumentTabs.forEach((button) => {
   button.addEventListener("click", () => switchInstrument(button.dataset.instrument));
 });
+
+tourButton.addEventListener("click", () => startGuideTour(0));
+tourPrevBtn.addEventListener("click", () => moveGuideTour(-1));
+tourNextBtn.addEventListener("click", () => moveGuideTour(1));
+tourCloseBtn.addEventListener("click", closeGuideTour);
 
 infoButton.addEventListener("click", showInfo);
 closeInfoButton.addEventListener("click", hideInfo);
@@ -1825,7 +2411,7 @@ canvas.addEventListener("pointerdown", (event) => {
   if (isNearSlider(event)) {
     state.dragging = "slider";
     state.sliderStartOpening = state.opening;
-    state.sliderStartWorldX = pointerToSourceWorld(event).x;
+    state.sliderStartWorldX = state.metrics?.usesSourceImages ? pointerToSourceWorld(event).x : 0;
     return;
   }
 
@@ -1908,6 +2494,13 @@ canvas.addEventListener("pointercancel", () => {
 });
 
 canvas.addEventListener("wheel", (event) => {
+  if (event.ctrlKey || event.metaKey) {
+    const factor = event.deltaY > 0 ? 1 / ZOOM_WHEEL_FACTOR : ZOOM_WHEEL_FACTOR;
+    setCurrentZoom(getCurrentZoom() * factor, getCanvasPoint(event));
+    event.preventDefault();
+    return;
+  }
+
   if (state.instrument === "micrometer") {
     rotateMicrometer(event.deltaY > 0 ? -1 : 1);
     event.preventDefault();

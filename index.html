@@ -13,6 +13,23 @@
       </canvas>
 
       <button class="info-button" id="infoButton" type="button" aria-label="ข้อมูลการใช้งาน">i</button>
+      <button class="tour-button" id="tourButton" type="button" aria-label="เริ่มฝึกวัดและอ่านค่า">?</button>
+      <a class="practice-link-button" href="practice.html">แบบฝึกหัด</a>
+
+      <section class="tour-layer" id="tourLayer" hidden aria-live="polite">
+        <div class="tour-focus" id="tourFocus"></div>
+        <article class="tour-card" id="tourCard">
+          <div class="tour-eyebrow" id="tourInstrumentName">เวอร์เนียร์คาลิปเปอร์</div>
+          <h2 id="tourTitle">ฝึกวัดจากเครื่องมือจริง</h2>
+          <p id="tourBody">กด ? เพื่อให้ระบบวางชิ้นงานและสอนอ่านค่าทีละขั้น</p>
+          <div class="tour-progress" id="tourProgress">1 / 1</div>
+          <div class="tour-actions">
+            <button class="tour-action" id="tourPrevBtn" type="button">ย้อนกลับ</button>
+            <button class="tour-action primary" id="tourNextBtn" type="button">ถัดไป</button>
+            <button class="tour-action ghost" id="tourCloseBtn" type="button">ปิด</button>
+          </div>
+        </article>
+      </section>
 
       <aside class="gui-panel" aria-label="Vernier Settings">
         <button class="settings-toggle" id="settingsToggleBtn" type="button" aria-expanded="true">
@@ -32,7 +49,22 @@
           </button>
         </section>
 
-        <section class="gui-folder">
+        <section class="gui-folder tool-panel view-folder">
+          <h2>View</h2>
+          <div class="setting-line">
+            <span>Zoom</span>
+            <strong id="zoomValue">100%</strong>
+          </div>
+          <div class="zoom-control">
+            <button class="step-button" id="zoomOutBtn" type="button" aria-label="ซูมออก">-</button>
+            <input id="zoomRange" type="range" min="0.45" max="3" step="0.05" value="1" />
+            <button class="step-button" id="zoomInBtn" type="button" aria-label="ซูมเข้า">+</button>
+            <button class="pane-button compact" id="zoomResetBtn" type="button">รีเซ็ต</button>
+          </div>
+          <div class="status-strip view-tip">Ctrl + ล้อเมาส์เพื่อซูมตรงตำแหน่งที่ชี้ แล้วลากพื้นหลังเพื่อเลื่อนมุมมอง</div>
+        </section>
+
+        <section class="gui-folder tool-panel">
           <h2>Device settings</h2>
 
           <div class="setting-line">
@@ -73,7 +105,7 @@
           <button class="pane-button" id="valuesToggleBtn" type="button" aria-pressed="false">Display values</button>
         </section>
 
-        <section class="gui-folder">
+        <section class="gui-folder tool-panel">
           <h2>Create Problem</h2>
           <div class="button-row">
             <button class="pane-button primary" id="newProblemBtn" type="button">สร้างโจทย์</button>
@@ -83,7 +115,7 @@
           <div class="status-strip" id="problemStatus">กดสร้างโจทย์ แล้วลากวัตถุไปชนปากวัด</div>
         </section>
 
-        <section class="gui-folder readout-block">
+        <section class="gui-folder readout-block tool-panel">
           <h2>Reading</h2>
           <div class="primary-reading">
             <span id="readingValue">----</span>

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>แบบฝึกหัดวัดค่าเครื่องมือฟิสิกส์</title>
+    <link rel="stylesheet" href="practice.css" />
+  </head>
+  <body>
+    <main class="practice-page">
+      <header class="practice-top">
+        <a class="back-link" href="index.html">หน้าจำลอง</a>
+        <section class="tool-picker" aria-label="เลือกเครื่องมือ">
+          <button class="tool-tab is-active" type="button" data-tool="vernier">เวอร์เนียร์</button>
+          <button class="tool-tab" type="button" data-tool="micrometer">ไมโครมิเตอร์</button>
+        </section>
+        <button class="new-problem-button" id="newProblemBtn" type="button">สุ่มโจทย์</button>
+      </header>
+
+      <section class="workbench" aria-label="พื้นที่วัดค่า">
+        <canvas id="practiceCanvas" width="1400" height="760">
+          เบราว์เซอร์ของคุณไม่รองรับ HTML5 canvas
+        </canvas>
+        <div class="problem-chip" id="problemChip">กดสุ่มโจทย์เพื่อเริ่ม</div>
+        <dl class="precision-card" id="precisionCard" aria-label="ค่าความละเอียดของเครื่องมือ">
+          <div>
+            <dt>Least Count</dt>
+            <dd id="leastCountText">0.02 mm</dd>
+          </div>
+          <div>
+            <dt>Scale</dt>
+            <dd id="scaleInfoText">VSD 50 ช่อง</dd>
+          </div>
+        </dl>
+      </section>
+
+      <form class="submission-bar" id="submissionForm">
+        <label class="submission-field" for="studentName">
+          <span>ชื่อเด็ก</span>
+          <input id="studentName" name="studentName" autocomplete="name" required />
+        </label>
+        <label class="submission-field" for="studentAnswer">
+          <span>คำตอบ (mm)</span>
+          <input id="studentAnswer" name="studentAnswer" type="number" inputmode="decimal" step="0.01" required />
+        </label>
+        <button class="submit-button" id="submitBtn" type="submit">ส่งให้ครู</button>
+        <p class="submit-status" id="submitStatus" role="status">ไม่มีเฉลยในหน้านี้ หลังส่งครูจะเห็นคำตอบพร้อมภาพใน Discord</p>
+      </form>
+    </main>
+
+    <script src="practice-config.js"></script>
+    <script src="practice.js"></script>
+  </body>
+</html>

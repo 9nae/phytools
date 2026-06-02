@@ -70,6 +70,150 @@ button {
   line-height: 1;
 }
 
+.tour-button {
+  position: absolute;
+  top: 15px;
+  left: 58px;
+  z-index: 10;
+  width: 36px;
+  height: 36px;
+  border: 3px solid rgba(245, 158, 11, 0.88);
+  border-radius: 999px;
+  background: #fff7ed;
+  color: #7c2d12;
+  font-family: Arial, sans-serif;
+  font-size: 23px;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.practice-link-button {
+  position: absolute;
+  top: 15px;
+  left: 104px;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  min-width: 92px;
+  height: 36px;
+  padding: 0 12px;
+  border: 3px solid rgba(125, 211, 252, 0.76);
+  border-radius: 999px;
+  background: #ecfeff;
+  color: #164e63;
+  font-size: 13px;
+  font-weight: 900;
+  text-decoration: none;
+}
+
+.tour-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 11;
+  pointer-events: none;
+}
+
+.tour-layer[hidden] {
+  display: none;
+}
+
+.tour-focus {
+  position: absolute;
+  width: 96px;
+  height: 96px;
+  border: 3px solid #fbbf24;
+  border-radius: 999px;
+  box-shadow:
+    0 0 0 9999px rgba(0, 20, 28, 0.34),
+    0 0 0 10px rgba(251, 191, 36, 0.18),
+    0 0 26px rgba(251, 191, 36, 0.78);
+  transform: translate(-50%, -50%);
+  transition: left 220ms ease, top 220ms ease, width 220ms ease, height 220ms ease;
+}
+
+.tour-focus::after {
+  position: absolute;
+  inset: 8px;
+  border: 2px dashed rgba(255, 247, 237, 0.92);
+  border-radius: inherit;
+  content: "";
+}
+
+.tour-card {
+  position: absolute;
+  left: 112px;
+  top: 62px;
+  width: min(330px, calc(100vw - 132px));
+  padding: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 8px;
+  background: rgba(24, 28, 32, 0.94);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.34);
+  color: var(--pane-text);
+  pointer-events: auto;
+  transition: left 220ms ease, top 220ms ease;
+}
+
+.tour-eyebrow {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.tour-card h2 {
+  margin: 6px 0 4px;
+  font-size: 18px;
+  letter-spacing: 0;
+}
+
+.tour-card p {
+  margin: 0;
+  color: rgba(238, 243, 247, 0.78);
+  font-size: 13px;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+
+.tour-progress {
+  margin-top: 9px;
+  color: var(--accent-2);
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.tour-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr 54px;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.tour-action {
+  min-height: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: rgba(220, 225, 232, 0.9);
+  color: #202326;
+  font-size: 12px;
+  font-weight: 900;
+}
+
+.tour-action.primary {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: var(--accent);
+  color: #241700;
+}
+
+.tour-action.ghost {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--pane-text);
+}
+
+.tour-action:disabled {
+  cursor: default;
+  opacity: 0.42;
+}
+
 .gui-panel {
   position: absolute;
   top: 8px;
@@ -127,7 +271,7 @@ button {
 
 .instrument-tabs {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1px;
   padding: 8px;
   border-bottom: 1px solid var(--pane-line);
@@ -147,6 +291,11 @@ button {
   border-color: rgba(245, 158, 11, 0.72);
   background: var(--accent);
   color: #241700;
+}
+
+.instrument-tab.is-current-tool {
+  border-color: rgba(125, 211, 252, 0.64);
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, 0.44);
 }
 
 .pane-button,
@@ -244,10 +393,28 @@ input[type="range"] {
   font-size: 12px;
 }
 
+.pane-button.compact {
+  min-height: 28px;
+  margin-top: 0;
+}
+
 .button-row {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
+}
+
+.zoom-control {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr) 30px 68px;
+  gap: 6px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.view-tip {
+  min-height: 0;
+  text-align: left;
 }
 
 .problem-value,
@@ -324,6 +491,204 @@ input[type="range"] {
   text-align: left;
 }
 
+.guide-panel h2 {
+  margin-bottom: 8px;
+}
+
+.guide-mode-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 104px;
+  gap: 8px;
+  align-items: center;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--pane-bg-3);
+}
+
+.guide-mode-card strong,
+.guide-mode-card span {
+  display: block;
+}
+
+.guide-mode-card strong {
+  color: var(--accent);
+  font-size: 13px;
+}
+
+.guide-mode-card span {
+  margin-top: 3px;
+  color: var(--pane-muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.guide-mode-card .pane-button {
+  margin-top: 0;
+}
+
+.guide-mission-list {
+  display: grid;
+  gap: 6px;
+  margin: 8px 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: guide-step;
+}
+
+.guide-mission-list li {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 8px;
+  align-items: center;
+  min-height: 38px;
+  padding: 7px;
+  border-radius: 5px;
+  background: rgba(0, 0, 0, 0.24);
+  color: var(--pane-text);
+  font-size: 12px;
+}
+
+.guide-mission-list button {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 800;
+  text-align: left;
+}
+
+.guide-mission-list button:hover,
+.guide-mission-list button:focus-visible {
+  color: var(--accent);
+}
+
+.guide-mission-list li::before {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: rgba(125, 211, 252, 0.18);
+  color: var(--accent-2);
+  content: counter(guide-step);
+  counter-increment: guide-step;
+  font-weight: 900;
+}
+
+.guide-visual {
+  overflow: hidden;
+  border: 1px solid var(--pane-line);
+  border-radius: 6px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.22));
+}
+
+.guide-svg {
+  display: block;
+  width: 100%;
+  aspect-ratio: 320 / 198;
+}
+
+.guide-svg text {
+  fill: rgba(238, 243, 247, 0.82);
+  font: 800 11px Arial, Tahoma, sans-serif;
+}
+
+.guide-track,
+.guide-sleeve,
+.guide-moving rect,
+.guide-jaw,
+.guide-frame,
+.guide-anvil {
+  fill: url(#guideSteel);
+  stroke: rgba(20, 31, 40, 0.9);
+  stroke-width: 2;
+}
+
+.guide-frame {
+  fill: none;
+  stroke: #dbe7ec;
+  stroke-width: 7;
+  stroke-linecap: round;
+}
+
+.guide-ticks path,
+.guide-moving line,
+.guide-knurl,
+.guide-highlight.read {
+  fill: none;
+  stroke: #17202a;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.guide-object {
+  fill: url(#guideObject);
+  stroke: rgba(28, 28, 28, 0.8);
+  stroke-width: 2;
+}
+
+.guide-moving,
+.guide-object,
+.guide-highlight {
+  transition: transform 160ms ease, opacity 160ms ease, stroke 160ms ease, fill 160ms ease;
+}
+
+.guide-highlight {
+  fill: rgba(245, 158, 11, 0.12);
+  stroke: rgba(245, 158, 11, 0.72);
+  stroke-width: 2;
+  opacity: 0;
+}
+
+.guide-visual[data-guide-step="zoom"] .guide-highlight.zoom,
+.guide-visual[data-guide-step="read"] .guide-highlight.read {
+  opacity: 1;
+}
+
+.guide-visual[data-guide-step="drag"] .guide-object {
+  stroke: #fde68a;
+  stroke-width: 3;
+}
+
+.guide-step-grid,
+.guide-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.guide-actions {
+  grid-template-columns: 1fr 1fr;
+}
+
+.guide-step-button {
+  min-height: 30px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 4px;
+  background: rgba(220, 225, 232, 0.9);
+  color: #202326;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.guide-step-button.is-active {
+  border-color: rgba(245, 158, 11, 0.72);
+  background: var(--accent);
+  color: #241700;
+}
+
+.guide-hint {
+  min-height: 46px;
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 4px;
+  background: var(--pane-bg-3);
+  color: var(--pane-text);
+  line-height: 1.45;
+}
+
 .info-overlay {
   position: fixed;
   inset: 0;
@@ -391,5 +756,32 @@ input:focus-visible {
   .info-button {
     width: 34px;
     height: 34px;
+  }
+
+  .tour-button {
+    left: 56px;
+    width: 34px;
+    height: 34px;
+  }
+
+  .practice-link-button {
+    left: 98px;
+    height: 34px;
+    min-width: 84px;
+    font-size: 12px;
+  }
+
+  .tour-card {
+    left: 10px;
+    top: 56px;
+    width: calc(100vw - 20px);
+  }
+
+  .tour-actions {
+    grid-template-columns: 1fr 1fr 48px;
+  }
+
+  .guide-mode-card {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
