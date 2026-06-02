@@ -43,6 +43,7 @@ button {
   position: relative;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
 }
 
 #caliperCanvas {
@@ -221,6 +222,7 @@ button {
   z-index: 9;
   width: min(340px, calc(100vw - 72px));
   max-height: calc(100vh - 16px);
+  max-height: calc(100dvh - 16px);
   overflow: auto;
   border-radius: 6px;
   background: var(--pane-bg);
@@ -751,6 +753,7 @@ input:focus-visible {
     bottom: 8px;
     width: calc(100vw - 16px);
     max-height: 48vh;
+    max-height: 48dvh;
   }
 
   .info-button {
@@ -783,5 +786,116 @@ input:focus-visible {
 
   .guide-mode-card {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 460px) {
+  .info-button,
+  .tour-button {
+    top: 10px;
+    width: 32px;
+    height: 32px;
+    border-width: 2px;
+    font-size: 20px;
+  }
+
+  .info-button {
+    left: 10px;
+  }
+
+  .tour-button {
+    left: 46px;
+  }
+
+  .practice-link-button {
+    top: 10px;
+    left: 82px;
+    min-width: 76px;
+    height: 32px;
+    padding: 0 9px;
+    border-width: 2px;
+    font-size: 11px;
+  }
+
+  .gui-panel {
+    right: 6px;
+    bottom: 6px;
+    width: calc(100vw - 12px);
+    max-height: 52dvh;
+    font-size: 12px;
+  }
+
+  .gui-folder {
+    margin: 6px;
+    padding: 8px;
+  }
+
+  .primary-reading span {
+    font-size: 28px;
+  }
+
+  .readout-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .zoom-control {
+    grid-template-columns: 30px minmax(0, 1fr) 30px 60px;
+  }
+}
+
+@media (max-width: 360px) {
+  .practice-link-button {
+    min-width: 66px;
+    padding: 0 7px;
+    font-size: 10px;
+  }
+
+  .button-row,
+  .instrument-tabs {
+    grid-template-columns: 1fr;
+  }
+
+  .tour-actions {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-height: 560px) and (orientation: landscape) {
+  .gui-panel {
+    top: 6px;
+    right: 6px;
+    bottom: auto;
+    width: min(318px, calc(100vw - 190px));
+    max-height: calc(100dvh - 12px);
+    font-size: 12px;
+  }
+
+  .gui-header,
+  .instrument-tabs,
+  .gui-folder {
+    padding: 7px;
+  }
+
+  .gui-folder {
+    margin: 6px;
+  }
+
+  .info-button,
+  .tour-button,
+  .practice-link-button {
+    top: 8px;
+  }
+
+  .tour-card {
+    width: min(310px, calc(100vw - 24px));
+    padding: 10px;
+  }
+
+  .tour-card h2 {
+    font-size: 16px;
+  }
+
+  .tour-card p {
+    font-size: 12px;
   }
 }

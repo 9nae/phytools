@@ -18,6 +18,7 @@ html,
 body {
   width: 100%;
   height: 100%;
+  min-height: 100%;
   margin: 0;
 }
 
@@ -42,6 +43,8 @@ button {
   grid-template-rows: auto minmax(0, 1fr) auto;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
+  min-height: 560px;
 }
 
 .practice-top,
@@ -57,8 +60,9 @@ button {
 }
 
 .practice-top {
-  grid-template-columns: 96px minmax(220px, 320px) 132px;
-  padding: 10px 12px;
+  grid-template-columns: minmax(88px, 96px) minmax(220px, 320px) minmax(118px, 132px);
+  justify-content: start;
+  padding: max(8px, env(safe-area-inset-top)) 12px 10px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -102,6 +106,7 @@ button {
 .workbench {
   position: relative;
   min-height: 0;
+  overflow: hidden;
 }
 
 #practiceCanvas {
@@ -191,8 +196,8 @@ button {
 }
 
 .submission-bar {
-  grid-template-columns: minmax(150px, 220px) minmax(130px, 180px) 116px minmax(220px, 1fr);
-  padding: 10px 12px;
+  grid-template-columns: minmax(150px, 220px) minmax(130px, 180px) minmax(104px, 116px) minmax(220px, 1fr);
+  padding: 10px 12px max(10px, env(safe-area-inset-bottom));
   border-top: 1px solid var(--line);
 }
 
@@ -243,23 +248,38 @@ a:focus-visible {
 }
 
 @media (max-width: 820px) {
-  body {
-    overflow: auto;
-  }
-
   .practice-page {
-    min-height: 100vh;
-    height: auto;
+    min-height: 100dvh;
   }
 
-  .practice-top,
-  .submission-bar {
-    grid-template-columns: 1fr;
+  .practice-top {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .tool-picker {
+    grid-column: 1 / -1;
+    order: 3;
+  }
+
+  .new-problem-button {
+    order: 2;
+  }
+
+  .back-link {
+    order: 1;
   }
 
   .workbench {
-    height: 62vh;
-    min-height: 440px;
+    min-height: 320px;
+  }
+
+  .submission-bar {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .submit-button,
+  .submit-status {
+    grid-column: 1 / -1;
   }
 
   .precision-card {
@@ -272,5 +292,134 @@ a:focus-visible {
   .zoom-pad {
     right: 10px;
     bottom: 10px;
+  }
+}
+
+@media (max-width: 520px) {
+  .practice-page {
+    min-height: 100dvh;
+  }
+
+  .practice-top,
+  .submission-bar {
+    gap: 8px;
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .back-link,
+  .new-problem-button,
+  .tool-tab,
+  .submit-button,
+  .submission-field input {
+    min-height: 38px;
+  }
+
+  .problem-chip {
+    left: 10px;
+    right: 10px;
+    max-width: none;
+    padding: 8px 10px;
+    font-size: 12px;
+  }
+
+  .precision-card {
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 7px;
+  }
+
+  .precision-card div {
+    min-height: 38px;
+    padding: 6px;
+  }
+
+  .precision-card dd {
+    font-size: 12px;
+  }
+
+  .submission-bar {
+    grid-template-columns: 1fr;
+  }
+
+  .submit-button,
+  .submit-status {
+    grid-column: auto;
+  }
+}
+
+@media (max-width: 380px) {
+  .practice-top {
+    grid-template-columns: 1fr;
+  }
+
+  .tool-picker,
+  .new-problem-button,
+  .back-link {
+    grid-column: auto;
+    order: initial;
+  }
+
+  .precision-card {
+    width: calc(100vw - 20px);
+  }
+
+  .zoom-pad {
+    grid-template-columns: 36px 54px 36px;
+  }
+}
+
+@media (max-height: 620px) and (orientation: landscape) {
+  .practice-page {
+    min-height: 100dvh;
+  }
+
+  .practice-top {
+    grid-template-columns: 88px minmax(210px, 280px) 118px;
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .tool-picker,
+  .new-problem-button,
+  .back-link {
+    grid-column: auto;
+    order: initial;
+  }
+
+  .submission-bar {
+    grid-template-columns: minmax(130px, 190px) minmax(118px, 160px) 104px minmax(180px, 1fr);
+    padding-top: 6px;
+    padding-bottom: 6px;
+  }
+
+  .submit-button,
+  .submit-status {
+    grid-column: auto;
+  }
+
+  .submission-field span,
+  .submit-status,
+  .problem-chip {
+    font-size: 11px;
+  }
+
+  .submission-field input,
+  .back-link,
+  .new-problem-button,
+  .tool-tab,
+  .submit-button {
+    min-height: 30px;
+  }
+
+  .precision-card {
+    top: auto;
+    right: 10px;
+    bottom: 54px;
+  }
+
+  .zoom-pad {
+    right: 10px;
+    bottom: 8px;
   }
 }
