@@ -13,6 +13,9 @@ const newProblemBtn = document.querySelector("#newProblemBtn");
 const problemChip = document.querySelector("#problemChip");
 const leastCountText = document.querySelector("#leastCountText");
 const scaleInfoText = document.querySelector("#scaleInfoText");
+const zoomOutBtn = document.querySelector("#zoomOutBtn");
+const zoomResetBtn = document.querySelector("#zoomResetBtn");
+const zoomInBtn = document.querySelector("#zoomInBtn");
 const submissionForm = document.querySelector("#submissionForm");
 const studentNameInput = document.querySelector("#studentName");
 const studentAnswerInput = document.querySelector("#studentAnswer");
@@ -43,6 +46,9 @@ const MICROMETER_THIMBLE_X2 = 40;
 const MICROMETER_THIMBLE_X3 = 440;
 const MICROMETER_MAIN_SCALE_LENGTH = 200;
 const MICROMETER_MSD_COUNT = 30;
+const VIEW_ZOOM_MIN = 0.6;
+const VIEW_ZOOM_MAX = 3.5;
+const VIEW_ZOOM_STEP = 1.16;
 
 const sourceImagePaths = {
   blade: "assets/source/blade.png",
@@ -82,6 +88,13 @@ const state = {
   dragging: null,
   dragStart: null,
   dragOpening: 0,
+  panStart: null,
+  panStartView: null,
+  pointers: new Map(),
+  pinchStart: null,
+  viewZoom: 1,
+  viewX: 0,
+  viewY: 0,
   metrics: null
 };
 
@@ -251,6 +264,10 @@ function createProblem(tool = state.tool) {
     solution,
     createdAt: new Date().toISOString()
   };
+  state.viewZoom = 1;
+  state.viewX = 0;
+  state.viewY = 0;
+  updateZoomButton();
   studentAnswerInput.value = "";
   setStatus(`โจทย์ ${id}: ปิด${getToolName(tool)}เข้าหาชิ้นงานจนชน แล้วกรอกคำตอบเป็น mm`, "idle");
   draw();
@@ -268,6 +285,46 @@ function getCanvasPoint(event) {
     x: event.clientX - rect.left,
     y: event.clientY - rect.top
   };
+}
+
+function getCanvasCenter() {
+  return {
+    x: canvas.clientWidth / 2,
+    y: canvas.clientHeight / 2
+  };
+}
+
+function getBasePlacement(width, height, worldWidth, worldHeight) {
+  const baseScale = Math.min(width / worldWidth, height / worldHeight);
+  return {
+    baseScale,
+    baseX: (width - worldWidth * baseScale) / 2,
+    baseY: Math.max(18, (height - worldHeight * baseScale) / 2)
+  };
+}
+
+function setViewZoom(nextZoom, anchor = getCanvasCenter()) {
+  const oldZoom = state.viewZoom;
+  const zoom = Number(clamp(nextZoom, VIEW_ZOOM_MIN, VIEW_ZOOM_MAX).toFixed(3));
+  if (zoom === oldZoom) return;
+
+  state.viewX = anchor.x - ((anchor.x - state.viewX) * zoom) / oldZoom;
+  state.viewY = anchor.y - ((anchor.y - state.viewY) * zoom) / oldZoom;
+  state.viewZoom = zoom;
+  updateZoomButton();
+  draw();
+}
+
+function resetView() {
+  state.viewZoom = 1;
+  state.viewX = 0;
+  state.viewY = 0;
+  updateZoomButton();
+  draw();
+}
+
+function updateZoomButton() {
+  zoomResetBtn.textContent = `${Math.round(state.viewZoom * 100)}%`;
 }
 
 function resizeCanvas() {
@@ -446,9 +503,10 @@ function drawVernier(width, height) {
     return;
   }
 
-  const scale = Math.min(width / SOURCE_WORLD_WIDTH, height / 500);
-  const sourceX = (width - SOURCE_WORLD_WIDTH * scale) / 2;
-  const sourceY = Math.max(18, (height - 430 * scale) / 2);
+  const placement = getBasePlacement(width, height, SOURCE_WORLD_WIDTH, 500);
+  const scale = placement.baseScale * state.viewZoom;
+  const sourceX = placement.baseX + state.viewX;
+  const sourceY = placement.baseY + state.viewY;
   const msdPixels = getVernierMsdPixels();
   const shift = state.vernierOpening * msdPixels;
   const vernierScaleLengthPixels = getVernierScaleLengthPixels();
@@ -663,9 +721,10 @@ function drawMicrometer(width, height) {
     return;
   }
 
-  const scale = Math.min(width / MICROMETER_WORLD_WIDTH, height / 520);
-  const sourceX = (width - MICROMETER_WORLD_WIDTH * scale) / 2;
-  const sourceY = Math.max(28, (height - 500 * scale) / 2);
+  const placement = getBasePlacement(width, height, MICROMETER_WORLD_WIDTH, 520);
+  const scale = placement.baseScale * state.viewZoom;
+  const sourceX = placement.baseX + state.viewX;
+  const sourceY = placement.baseY + state.viewY;
   const msdPixels = getMicrometerMsdPixels();
   const shift = (state.micrometerOpening / 0.5) * msdPixels;
   state.metrics = {
@@ -735,25 +794,72 @@ function isNearMicrometerAdjuster(point) {
 }
 
 function pointerDown(event) {
+  event.preventDefault();
   const point = getCanvasPoint(event);
+  state.pointers.set(event.pointerId, point);
+  canvas.setPointerCapture(event.pointerId);
+
+  if (state.pointers.size === 2) {
+    const points = [...state.pointers.values()];
+    const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    state.dragging = "pinch";
+    state.pinchStart = {
+      distance,
+      zoom: state.viewZoom,
+      viewX: state.viewX,
+      viewY: state.viewY,
+      anchor: {
+        x: (points[0].x + points[1].x) / 2,
+        y: (points[0].y + points[1].y) / 2
+      }
+    };
+    return;
+  }
 
   if (state.tool === "vernier" && isNearVernierSlider(point)) {
     state.dragging = "vernier";
   } else if (state.tool === "micrometer" && isNearMicrometerAdjuster(point)) {
     state.dragging = "micrometer";
   } else {
-    return;
+    state.dragging = "pan";
+    state.panStart = point;
+    state.panStartView = { x: state.viewX, y: state.viewY };
   }
 
   state.dragStart = point;
   state.dragOpening = getCurrentOpening();
-  canvas.setPointerCapture(event.pointerId);
 }
 
 function pointerMove(event) {
+  const existingPointer = state.pointers.has(event.pointerId);
+  const point = getCanvasPoint(event);
+  if (existingPointer) state.pointers.set(event.pointerId, point);
+
+  if (state.dragging === "pinch" && state.pinchStart && state.pointers.size >= 2) {
+    const points = [...state.pointers.values()].slice(0, 2);
+    const distance = Math.hypot(points[0].x - points[1].x, points[0].y - points[1].y);
+    const anchor = {
+      x: (points[0].x + points[1].x) / 2,
+      y: (points[0].y + points[1].y) / 2
+    };
+    const nextZoom = clamp(state.pinchStart.zoom * (distance / Math.max(1, state.pinchStart.distance)), VIEW_ZOOM_MIN, VIEW_ZOOM_MAX);
+    state.viewZoom = nextZoom;
+    state.viewX = anchor.x - ((state.pinchStart.anchor.x - state.pinchStart.viewX) * nextZoom) / state.pinchStart.zoom;
+    state.viewY = anchor.y - ((state.pinchStart.anchor.y - state.pinchStart.viewY) * nextZoom) / state.pinchStart.zoom;
+    updateZoomButton();
+    draw();
+    return;
+  }
+
+  if (state.dragging === "pan" && state.panStart && state.panStartView) {
+    state.viewX = state.panStartView.x + point.x - state.panStart.x;
+    state.viewY = state.panStartView.y + point.y - state.panStart.y;
+    draw();
+    return;
+  }
+
   if (!state.dragging || !state.dragStart || !state.metrics) return;
 
-  const point = getCanvasPoint(event);
   if (state.dragging === "vernier") {
     const next = (point.x - state.metrics.originX) / (state.metrics.msdPixels * state.metrics.scale);
     state.vernierOpening = snap(clamp(constrainOpeningForObject(next, "vernier"), 0, VERNIER_MAX_MM), VERNIER_LEAST_COUNT);
@@ -770,8 +876,23 @@ function pointerMove(event) {
 }
 
 function pointerUp(event) {
+  state.pointers.delete(event.pointerId);
+
+  if (state.dragging === "pinch" && state.pointers.size === 1) {
+    const point = [...state.pointers.values()][0];
+    state.dragging = "pan";
+    state.panStart = point;
+    state.panStartView = { x: state.viewX, y: state.viewY };
+    state.dragStart = point;
+    state.pinchStart = null;
+    return;
+  }
+
   state.dragging = null;
   state.dragStart = null;
+  state.panStart = null;
+  state.panStartView = null;
+  state.pinchStart = null;
   if (canvas.hasPointerCapture(event.pointerId)) {
     canvas.releasePointerCapture(event.pointerId);
   }
@@ -785,6 +906,11 @@ function adjustBy(delta) {
 function switchTool(tool) {
   state.tool = tool;
   state.dragging = null;
+  state.pointers.clear();
+  state.viewZoom = 1;
+  state.viewX = 0;
+  state.viewY = 0;
+  updateZoomButton();
   toolButtons.forEach((button) => {
     button.classList.toggle("is-active", button.dataset.tool === tool);
   });
@@ -891,12 +1017,21 @@ toolButtons.forEach((button) => {
 
 newProblemBtn.addEventListener("click", () => createProblem(state.tool));
 submissionForm.addEventListener("submit", submitToDiscord);
+zoomOutBtn.addEventListener("click", () => setViewZoom(state.viewZoom / VIEW_ZOOM_STEP));
+zoomInBtn.addEventListener("click", () => setViewZoom(state.viewZoom * VIEW_ZOOM_STEP));
+zoomResetBtn.addEventListener("click", resetView);
 
 canvas.addEventListener("pointerdown", pointerDown);
 canvas.addEventListener("pointermove", pointerMove);
 canvas.addEventListener("pointerup", pointerUp);
 canvas.addEventListener("pointercancel", pointerUp);
 canvas.addEventListener("wheel", (event) => {
+  if (event.ctrlKey || event.metaKey) {
+    setViewZoom(state.viewZoom * (event.deltaY > 0 ? 1 / VIEW_ZOOM_STEP : VIEW_ZOOM_STEP), getCanvasPoint(event));
+    event.preventDefault();
+    return;
+  }
+
   adjustBy(event.deltaY > 0 ? -1 : 1);
   event.preventDefault();
 }, { passive: false });
@@ -915,3 +1050,4 @@ window.addEventListener("keydown", (event) => {
 window.addEventListener("resize", resizeCanvas);
 
 resizeCanvas();
+updateZoomButton();

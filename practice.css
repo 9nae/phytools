@@ -166,6 +166,30 @@ button {
   font-variant-numeric: tabular-nums;
 }
 
+.zoom-pad {
+  position: absolute;
+  right: 14px;
+  bottom: 14px;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: 38px 58px 38px;
+  gap: 6px;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: rgba(25, 30, 34, 0.86);
+}
+
+.zoom-button {
+  min-height: 34px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 4px;
+  background: rgba(220, 225, 232, 0.92);
+  color: #202326;
+  font-size: 14px;
+  font-weight: 900;
+}
+
 .submission-bar {
   grid-template-columns: minmax(150px, 220px) minmax(130px, 180px) 116px minmax(220px, 1fr);
   padding: 10px 12px;
@@ -241,7 +265,12 @@ a:focus-visible {
   .precision-card {
     top: auto;
     right: 10px;
-    bottom: 10px;
+    bottom: 58px;
     width: min(330px, calc(100vw - 20px));
+  }
+
+  .zoom-pad {
+    right: 10px;
+    bottom: 10px;
   }
 }
